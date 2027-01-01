@@ -9,7 +9,8 @@ agents (scénarios / dynamiques) --> serveur SecRes --> logs/*.jsonl --> manager
 ## Contenu
 | Fichier | Rôle |
 |---|---|
-| `secres_rules.xml` | Règles 100100-100150 : décision des événements, sévérité des findings, types précis (MITRE), corrélation |
+| `secres_rules.xml` | Règles 100100-100151 : décision des événements, sévérité des findings, une phrase claire par type (MITRE), corrélations |
+| `secres_dashboard.ndjson` | Tableau de bord « SecRes - Agents » à importer |
 | `secres_localfile.conf` | Bloc `<localfile>` à ajouter à la config du manager (lecture JSON des deux fichiers) |
 | `docker-compose.override.yml` | Monte `logs/` et les règles dans le conteneur manager |
 | `exemples/*.jsonl` | Une ligne réelle par type de détection et par décision, pour tester les règles |
@@ -50,11 +51,24 @@ Résultat attendu (règle finale de chaque ligne d'exemple) :
 |---|---|---|
 | événement `autoriser` / `alerte` / `refuser` | 100101 / 100102 / 100103 | 3 / 6 / 8 |
 | `identity_spoofing` | 100120 | 14 |
-| `data_exfiltration_suspected`, `gradual_exfiltration`, `customer_record_volume` | 100122 | 12 |
-| `unauthorized_resource_access` | 100124 | 11 |
-| `approval_bypass` | 100123 | 12 |
-| autres findings `high` (`suspicious_sequence`, `repeated_sensitive_operations`, `tool_abuse_frequency`, `repeated_payment_api_calls`, `baseline_deviation`) | 100113 | 10 |
-| findings `medium` (`excessive_data_reads`, `abnormal_tool_frequency`, `baseline_deviation`) | 100112 | 7 |
+| `identity_unverified`, `approval_bypass`, `invalid_field_value` | 100121, 100123, 100137 | 12 |
+| `data_exfiltration_suspected`, `gradual_exfiltration`, `customer_record_volume` | 100122, 100138, 100139 | 12 |
+| `unauthorized_resource_access`, `unauthorized_tool_usage` | 100124, 100140 | 11 |
+| `tool_abuse_frequency`, `repeated_payment_api_calls`, `suspicious_sequence`, `repeated_sensitive_operations` | 100125 à 100128 | 10 |
+| `replayed_event` | 100133 | 10 |
+| `baseline_deviation` `high` / `medium` | 100129 / 100130 | 10 / 7 |
+| `excessive_data_reads`, `abnormal_tool_frequency`, `invalid_operation`, `suspicious_action` | 100131, 100132, 100134, 100135 | 7 |
+| `trace_mismatch` | 100136 | 4 |
+
+Corrélations, par agent et sur 2 minutes : 3 détections graves -> 100150 (niveau 15) ; 5 actions refusées -> 100151 (niveau 12).
+
+## Tableau de bord « SecRes - Agents »
+1. Ouvrir `https://localhost` et se connecter.
+2. Menu ☰ > *Dashboard management* > *Dashboards Management* > *Saved objects*.
+3. *Import* > choisir `wazuh/secres_dashboard.ndjson` > *Import*. Si Wazuh signale un conflit, accepter de remplacer : seuls les objets `secres-*` sont concernés.
+4. Menu ☰ > *Explore* > *Dashboards* > **SecRes - Agents**.
+
+Il s'actualise toutes les 10 s et se limite à `rule.groups: secres`, donc sans alertes CIS. Les trois premiers chiffres comptent des **actions**, le dernier compte des **alertes**. `unknown` = agent dont l'identité n'est pas prouvée. Les alertes créées avant la branche `wazuh-dashboard` n'ont pas toujours d'action, de ressource ni de décision.
 
 ## Bout en bout
 **Démarrer Wazuh avant SecRes** : le manager ne lit que les lignes écrites après son démarrage.

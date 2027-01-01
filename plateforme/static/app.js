@@ -34,7 +34,7 @@ const TYPES = {
   excessive_data_reads: "Lectures excessives", customer_record_volume: "Volume de fiches clients",
   repeated_payment_api_calls: "Appels paiement répétés", abnormal_tool_frequency: "Fréquence d’outil anormale",
   suspicious_sequence: "Séquence suspecte", gradual_exfiltration: "Exfiltration graduelle",
-  baseline_deviation: "Déviation de baseline",
+  baseline_deviation: "Déviation de baseline", invalid_field_value: "Valeur dangereuse",
   // codes V0 encore renvoyés par POST /event
   acces_non_autorise: "Accès non autorisé", exfiltration_possible: "Exfiltration massive",
   abus_outils_seuil_frequence: "Abus d’outil", approbation_requise_absente_ou_contournee: "Contournement d’approbation",

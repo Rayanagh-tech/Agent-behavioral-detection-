@@ -27,9 +27,19 @@ class Finding:
     legacy_code: str = ""
     finding_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     timestamp: str = field(default_factory=utc_now_iso)
+    # Contexte de l'événement, recopié pour que chaque alerte SIEM se lise seule
+    action: str = ""
+    ressource: dict = field(default_factory=dict)
+    decision: str = ""
 
     def to_dict(self):
         return asdict(self)
+
+
+def decide(findings):
+    if any(f.level == 1 for f in findings):
+        return "refuser"  # comportement V0 : tout constat de niveau 1 refuse l'événement
+    return "alerte" if findings else "autoriser"
 
 
 class FindingStore:

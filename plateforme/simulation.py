@@ -67,6 +67,9 @@ CATALOGUE = {
     "operation_invalide": _s("Opération interdite", "Action « supprimer », inconnue de la configuration.",
                              "bon-agent", ["invalid_operation"],
                              [_ev("operation", "supprimer", "compte_credit", "demo-001")]),
+    "valeur_dangereuse": _s("Valeur dangereuse", "Identifiant de ressource contenant du code HTML.",
+                            "bon-agent", ["invalid_field_value"],
+                            [_ev("acces_donnees", "lecture", "jeu_donnees", "<img src=x onerror=alert(1)>", quantite=1)]),
     "deviation_baseline": _s("Déviation de baseline", "24 lectures normales, puis 40 fiches et une nouvelle ressource.",
                              "baseline-deviation-agent", ["baseline_deviation"]),
 }

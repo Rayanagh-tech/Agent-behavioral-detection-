@@ -7,6 +7,7 @@
     "identity_unverified": "Rejeter l'agent, vérifier ses identifiants et révoquer la session.",
     "identity_spoofing": "Isoler l'agent, révoquer la session et enquêter sur l'usurpation de rôle ou d'identité.",
     "replayed_event": "Vérifier un éventuel rejeu d'événement et renouveler la session.",
+    "invalid_field_value": "Examiner l'agent : tentative d'injection possible (HTML, script ou commande).",
     "trace_mismatch": "Vérifier la propagation du contexte de trace entre les composants.",
     "unauthorized_resource_access": "Bloquer l'accès, notifier l'équipe SOC et revoir les droits de l'agent.",
     "unauthorized_tool_usage": "Bloquer l'outil pour cet agent et revoir ses autorisations.",

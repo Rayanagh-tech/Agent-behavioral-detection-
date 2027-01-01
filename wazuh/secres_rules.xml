@@ -1,47 +1,45 @@
 <!--
-  Règles Wazuh pour SecRes.
-  Wazuh lit les deux fichiers de logs du serveur evenements.jsonl et findings.jsonl
+  Règles Wazuh pour SecRes (journaux evenements.jsonl et findings.jsonl du serveur).
 
-  100100 à 100103 : actions des agents 
-  100110 à 100114 : détections du serveur, selon la gravité
-  100120 à 100124 : attaques importantes, avec un message plus précis
-  100150 : 3 détections graves du même agent en 120 s, il est sûrement compromis
+  100100 à 100103 : actions des agents (normale, suspecte, bloquée)
+  100110 à 100114 : détections, selon la gravité
+  100120 à 100140 : détections, une phrase par type d'attaque
+  100150 et 100151 : plusieurs alertes du même agent en 2 minutes
 -->
 
 <group name="secres,">
 
-  <!-- Événements (journal d'audit des agents) -->
+  <!-- Actions des agents (journal evenements.jsonl). L'agent affiché est l'identité vérifiée, pas celle déclarée. -->
   <rule id="100100" level="0">
     <decoded_as>json</decoded_as>
     <field name="type_evenement">\.+</field>
     <field name="decision">\.+</field>
-    <description>SecRes : événement d'agent</description>
+    <description>SecRes : action d'un agent</description>
     <group>secres_evenement,</group>
   </rule>
 
-  <!-- Niveau 3 = visible dans le dashboard (trafic normal). Passer à 0 si trop de bruit. -->
   <rule id="100101" level="3">
     <if_sid>100100</if_sid>
     <field name="decision">^autoriser$</field>
-    <description>SecRes : $(agent_id) $(action) $(ressource.type)/$(ressource.id) autorisé</description>
+    <description>Activité normale : $(identite.agent_id) ($(action) sur $(ressource.type)/$(ressource.id))</description>
     <group>secres_evenement,</group>
   </rule>
 
   <rule id="100102" level="6">
     <if_sid>100100</if_sid>
     <field name="decision">^alerte$</field>
-    <description>SecRes : $(agent_id) $(action) $(ressource.type)/$(ressource.id) en alerte</description>
+    <description>Action suspecte, à surveiller : $(identite.agent_id) ($(action) sur $(ressource.type)/$(ressource.id))</description>
     <group>secres_evenement,</group>
   </rule>
 
   <rule id="100103" level="8">
     <if_sid>100100</if_sid>
     <field name="decision">^refuser$</field>
-    <description>SecRes : $(agent_id) $(action) $(ressource.type)/$(ressource.id) refusé</description>
+    <description>Action bloquée : $(identite.agent_id) ($(action) sur $(ressource.type)/$(ressource.id))</description>
     <group>secres_evenement,</group>
   </rule>
 
-  <!--  (détections N1/N2/N3 du serveur)  -->
+  <!-- Détections (journal findings.jsonl) : règles générales, utilisées si le type n'a pas de règle précise -->
   <rule id="100110" level="0">
     <decoded_as>json</decoded_as>
     <field name="finding_id">\.+</field>
@@ -53,36 +51,36 @@
   <rule id="100111" level="4">
     <if_sid>100110</if_sid>
     <field name="severity">^low$</field>
-    <description>SecRes [faible] $(detection_type) - agent $(agent_id)</description>
+    <description>Anomalie légère : $(agent_id) ($(detection_type))</description>
     <group>secres_finding,</group>
   </rule>
 
   <rule id="100112" level="7">
     <if_sid>100110</if_sid>
     <field name="severity">^medium$</field>
-    <description>SecRes [moyen] $(detection_type) - agent $(agent_id)</description>
+    <description>Comportement inhabituel : $(agent_id) ($(detection_type))</description>
     <group>secres_finding,</group>
   </rule>
 
   <rule id="100113" level="10">
     <if_sid>100110</if_sid>
     <field name="severity">^high$</field>
-    <description>SecRes [élevé] $(detection_type) - agent $(agent_id)</description>
+    <description>Comportement dangereux : $(agent_id) ($(detection_type))</description>
     <group>secres_finding,secres_grave,</group>
   </rule>
 
   <rule id="100114" level="13">
     <if_sid>100110</if_sid>
     <field name="severity">^critical$</field>
-    <description>SecRes [critique] $(detection_type) - agent $(agent_id)</description>
+    <description>Comportement critique : $(agent_id) ($(detection_type))</description>
     <group>secres_finding,secres_grave,</group>
   </rule>
 
-  <!-- Types de détection précis  -->
+  <!-- Détections : une phrase claire par type d'attaque -->
   <rule id="100120" level="14">
     <if_sid>100113, 100114</if_sid>
     <field name="detection_type">^identity_spoofing$</field>
-    <description>SecRes : usurpation de rôle par $(agent_id) (rôle déclaré différent du registre)</description>
+    <description>Usurpation d'identité : $(agent_id) se fait passer pour un autre rôle ou agent</description>
     <mitre><id>T1036</id></mitre>
     <group>secres_finding,secres_grave,secres_identite,</group>
   </rule>
@@ -90,15 +88,31 @@
   <rule id="100121" level="12">
     <if_sid>100114</if_sid>
     <field name="detection_type">^identity_unverified$</field>
-    <description>SecRes : identité non vérifiée pour $(agent_id) (jeton absent, expiré ou invalide)</description>
+    <description>Identité non prouvée : un agent a utilisé un jeton absent, expiré ou falsifié</description>
     <mitre><id>T1550</id></mitre>
     <group>secres_finding,secres_grave,secres_identite,</group>
   </rule>
 
   <rule id="100122" level="12">
     <if_sid>100113</if_sid>
-    <field name="detection_type">^data_exfiltration_suspected$|^gradual_exfiltration$|^customer_record_volume$</field>
-    <description>SecRes : exfiltration possible de données clients par $(agent_id) ($(detection_type))</description>
+    <field name="detection_type">^data_exfiltration_suspected$</field>
+    <description>Vol de données possible : $(agent_id) a lu trop de données d'un coup ($(ressource.type)/$(ressource.id))</description>
+    <mitre><id>T1213</id></mitre>
+    <group>secres_finding,secres_grave,secres_exfiltration,</group>
+  </rule>
+
+  <rule id="100138" level="12">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^gradual_exfiltration$</field>
+    <description>Vol de données progressif : $(agent_id) enchaîne de petites lectures ($(ressource.type)/$(ressource.id))</description>
+    <mitre><id>T1213</id></mitre>
+    <group>secres_finding,secres_grave,secres_exfiltration,</group>
+  </rule>
+
+  <rule id="100139" level="12">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^customer_record_volume$</field>
+    <description>Vol de données possible : $(agent_id) a lu trop de fiches clients en peu de temps</description>
     <mitre><id>T1213</id></mitre>
     <group>secres_finding,secres_grave,secres_exfiltration,</group>
   </rule>
@@ -106,23 +120,128 @@
   <rule id="100123" level="12">
     <if_sid>100113</if_sid>
     <field name="detection_type">^approval_bypass$</field>
-    <description>SecRes : opération sensible sans approbation par $(agent_id)</description>
+    <description>Validation contournée : $(agent_id) a tenté $(action) sans l'accord obligatoire</description>
     <group>secres_finding,secres_grave,</group>
   </rule>
 
   <rule id="100124" level="11">
     <if_sid>100113</if_sid>
-    <field name="detection_type">^unauthorized_resource_access$|^unauthorized_tool_usage$</field>
-    <description>SecRes : accès hors des droits du rôle par $(agent_id) ($(evidence.resource))</description>
+    <field name="detection_type">^unauthorized_resource_access$</field>
+    <description>Accès interdit : $(agent_id) n'a pas le droit d'accéder à $(ressource.type)/$(ressource.id)</description>
     <group>secres_finding,secres_grave,secres_acces,</group>
   </rule>
 
-  <!-- Corrélation  -->
+  <rule id="100140" level="11">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^unauthorized_tool_usage$</field>
+    <description>Outil interdit : $(agent_id) n'a pas le droit d'utiliser $(ressource.id)</description>
+    <group>secres_finding,secres_grave,secres_acces,</group>
+  </rule>
+
+  <rule id="100125" level="10">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^tool_abuse_frequency$</field>
+    <description>Abus d'outil : $(agent_id) a demandé trop d'appels à $(ressource.id) en une fois</description>
+    <group>secres_finding,secres_grave,</group>
+  </rule>
+
+  <rule id="100126" level="10">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^repeated_payment_api_calls$</field>
+    <description>Trop de paiements : $(agent_id) appelle l'API de paiement trop souvent</description>
+    <group>secres_finding,secres_grave,</group>
+  </rule>
+
+  <rule id="100127" level="10">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^suspicious_sequence$</field>
+    <description>Enchaînement suspect : $(agent_id) a lu des fiches clients puis les a exportées</description>
+    <group>secres_finding,secres_grave,</group>
+  </rule>
+
+  <rule id="100128" level="10">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^repeated_sensitive_operations$</field>
+    <description>Opération sensible répétée : $(agent_id) a fait $(action) plusieurs fois en peu de temps</description>
+    <group>secres_finding,secres_grave,</group>
+  </rule>
+
+  <rule id="100129" level="10">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^baseline_deviation$</field>
+    <description>Comportement très inhabituel : $(agent_id) s'écarte fortement de ses habitudes ($(ressource.type)/$(ressource.id))</description>
+    <group>secres_finding,secres_grave,</group>
+  </rule>
+
+  <rule id="100130" level="7">
+    <if_sid>100112</if_sid>
+    <field name="detection_type">^baseline_deviation$</field>
+    <description>Comportement inhabituel : $(agent_id) s'écarte de ses habitudes ($(ressource.type)/$(ressource.id))</description>
+    <group>secres_finding,</group>
+  </rule>
+
+  <rule id="100131" level="7">
+    <if_sid>100112</if_sid>
+    <field name="detection_type">^excessive_data_reads$</field>
+    <description>Lectures trop fréquentes : $(agent_id) lit des données trop souvent</description>
+    <group>secres_finding,</group>
+  </rule>
+
+  <rule id="100132" level="7">
+    <if_sid>100112</if_sid>
+    <field name="detection_type">^abnormal_tool_frequency$</field>
+    <description>Outil trop utilisé : $(agent_id) appelle $(ressource.id) trop souvent</description>
+    <group>secres_finding,</group>
+  </rule>
+
+  <rule id="100133" level="10">
+    <if_sid>100112</if_sid>
+    <field name="detection_type">^replayed_event$</field>
+    <description>Événement rejoué : $(agent_id) a renvoyé une action déjà traitée</description>
+    <group>secres_finding,</group>
+  </rule>
+
+  <rule id="100134" level="7">
+    <if_sid>100112</if_sid>
+    <field name="detection_type">^invalid_operation$</field>
+    <description>Opération inconnue : $(agent_id) a tenté $(action), qui n'est pas prévue</description>
+    <group>secres_finding,</group>
+  </rule>
+
+  <rule id="100135" level="7">
+    <if_sid>100112</if_sid>
+    <field name="detection_type">^suspicious_action$</field>
+    <description>Action sensible sans information de validation : $(agent_id) ($(action))</description>
+    <group>secres_finding,</group>
+  </rule>
+
+  <rule id="100136" level="4">
+    <if_sid>100111</if_sid>
+    <field name="detection_type">^trace_mismatch$</field>
+    <description>Trace incohérente : $(agent_id) a déclaré un trace_id différent du vrai</description>
+    <group>secres_finding,</group>
+  </rule>
+
+  <rule id="100137" level="12">
+    <if_sid>100113</if_sid>
+    <field name="detection_type">^invalid_field_value$</field>
+    <description>Valeur dangereuse reçue : $(agent_id) a envoyé des caractères interdits (injection possible)</description>
+    <group>secres_finding,secres_grave,</group>
+  </rule>
+
+  <!-- Corrélations : plusieurs alertes du même agent en 2 minutes -->
   <rule id="100150" level="15" frequency="3" timeframe="120">
     <if_matched_group>secres_grave</if_matched_group>
     <same_field>agent_id</same_field>
-    <description>SecRes : agent $(agent_id) probablement compromis (3 détections graves en 120 s)</description>
+    <description>Agent probablement compromis : $(agent_id) (3 détections graves en 2 minutes)</description>
     <group>secres_finding,secres_correlation,</group>
+  </rule>
+
+  <rule id="100151" level="12" frequency="5" timeframe="120">
+    <if_matched_sid>100103</if_matched_sid>
+    <same_field>identite.agent_id</same_field>
+    <description>Agent à bloquer : $(identite.agent_id) (5 actions refusées en 2 minutes)</description>
+    <group>secres_evenement,secres_correlation,</group>
   </rule>
 
 </group>

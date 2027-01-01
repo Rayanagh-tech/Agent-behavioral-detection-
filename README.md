@@ -79,12 +79,12 @@ Sans Docker : `WAZUH_INDEXER_URL=https://localhost:9200 WAZUH_INDEXER_USER=admin
 
 - **Sources** : `logs/*.jsonl` et `logs/spans/` en lecture, indexer Wazuh (port 9200), profil appris via `GET /agents/<id>/profile`. Jointure par `event_id`, `trace_id` et `finding_ids`.
 - **Dossier d'investigation** : pour un événement, identité, décision, preuves du moteur, alertes Wazuh et trace.
-- **Simulation** : 15 scénarios et une attaque manuelle, envoyés au vrai serveur par `agent.AgentClient`. Le résultat compare ce qui était attendu à ce qu'ont vu le moteur et Wazuh. Étiquette dans les journaux et Wazuh : `data.etiquette_scenario: plateforme:<scénario>:<id>` ; historique dans `logs/simulations.jsonl`.
+- **Simulation** : 16 scénarios et une attaque manuelle, envoyés au vrai serveur par `agent.AgentClient`. Le résultat compare ce qui était attendu à ce qu'ont vu le moteur et Wazuh. Étiquette dans les journaux et Wazuh : `data.etiquette_scenario: plateforme:<scénario>:<id>` ; historique dans `logs/simulations.jsonl`.
 - **Cooldown** : relancer une attaque N2/N3 avec le même agent en moins de 60 s ne produit pas de nouvelle détection ; la plateforme l'indique.
 - **Limites** : pas d'authentification (port publié sur `127.0.0.1` seulement) ; certificat de l'indexer non vérifié sauf si `WAZUH_CA_FILE` est défini ; au démarrage, au plus 20 000 événements et les 24 derniers Mo de chaque fichier sont chargés. Hors laboratoire, utiliser un compte Wazuh en lecture seule.
 
 ## Intégration Wazuh
-Les journaux JSON du serveur sont envoyés à un SIEM Wazuh (règles 100100-100150, corrélation par agent) : voir [`wazuh/README.md`](wazuh/README.md).
+Les journaux JSON du serveur sont envoyés à un SIEM Wazuh (règles 100100-100151, corrélation par agent, tableau de bord « SecRes - Agents ») : voir [`wazuh/README.md`](wazuh/README.md).
 
 ## API du serveur
 | Route | Description |
@@ -107,6 +107,7 @@ Décisions : `refuser` (finding de niveau 1, comme en V0), `alerte` (niveaux 2-3
 - L'agent s'authentifie avec un secret ; seul son haché SHA-256 est dans `config/agents.json`.
 - Le **rôle vient du registre**, jamais de `acteur.role`. Un rôle, `agent_id` ou `session_id` déclaré différemment produit un finding `identity_spoofing` (critique/élevé) ; le contrôle d'accès utilise le rôle vérifié.
 - Sans jeton valide, l'événement est refusé (`identity_unverified`), attribué à `unknown`, et corrélé par IP source.
+- Les textes envoyés par un agent n'acceptent que lettres, chiffres et `. _ : -` (128 caractères). Sinon la valeur est remplacée par `[invalide]`, l'événement est refusé (`invalid_field_value`) et la tentative est journalisée. Les champs inconnus ne sont pas journalisés (`champs_ignores` donne leur nombre).
 - `event_id` rejoué dans une session -> `replayed_event` ; `trace_id` déclaré différent du `traceparent` -> `trace_mismatch`.
 
 ## Télémétrie
