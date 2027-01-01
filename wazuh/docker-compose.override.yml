@@ -1,0 +1,8 @@
+# À copier dans wazuh-docker/single-node/ : docker compose fusionne automatiquement ce fichier
+# avec docker-compose.yml. Il ajoute au manager les journaux SecRes (lecture seule) et les règles.
+# SECRES_DIR = chemin ABSOLU du dépôt SecRes, défini dans single-node/.env
+services:
+  wazuh.manager:
+    volumes:
+      - ${SECRES_DIR:?définir SECRES_DIR dans .env}/logs:/var/log/secres:ro
+      - ${SECRES_DIR}/wazuh/secres_rules.xml:/var/ossec/etc/rules/secres_rules.xml:ro

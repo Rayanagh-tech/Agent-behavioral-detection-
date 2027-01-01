@@ -15,6 +15,8 @@ IDENTITY_FLAG_RULES = {
     "replayed_event": ("replayed_event", "medium", "Un event_id déjà vu dans cette session a été rejoué."),
     "trace_mismatch": ("trace_mismatch", "low",
                        "Le trace_id déclaré diffère du contexte de trace propagé (traceparent)."),
+    "invalid_field": ("invalid_field_value", "high",
+                      "Valeur interdite reçue (caractères dangereux ou format invalide), remplacée par [invalide]."),
 }
 
 
@@ -46,7 +48,10 @@ class Level1Rules:
         for flag in ev.identity_flags:
             if flag in IDENTITY_FLAG_RULES:
                 dtype, severity, text = IDENTITY_FLAG_RULES[flag]
-                findings.append(self._finding(ev, dtype, severity, text, {**base, "flag": flag}))
+                evidence = {**base, "flag": flag}
+                if flag == "invalid_field":
+                    evidence["invalid_fields"] = ev.invalid_fields
+                findings.append(self._finding(ev, dtype, severity, text, evidence))
 
         # Opération invalide : type/action inconnus ou quantités négatives
         valid_actions = cfg["valid_operations"].get(ev.event_type)

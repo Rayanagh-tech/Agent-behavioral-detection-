@@ -149,7 +149,10 @@ function addRow(agent,ev,res,ip){
   const payload=JSON.stringify(ev),size=new TextEncoder().encode(payload).length,port=32768+Math.floor(Math.random()*28000),rec={...ev,recu_le:new Date().toISOString(),ip_source:ip,port_source:port,decision:res.decision,findings:res.findings};
   const tr=document.createElement("tr");tr.className="row";tr.title="Afficher l’événement complet";
   const sum=`${ev.type_evenement} · ${ev.action} · ${ev.ressource.type}/${ev.ressource.id} · ${ev.acteur.role}`;
-  tr.innerHTML=`<td>${++rowNo}</td><td></td><td></td><td></td><td><span class="tag ${ok?"ok":"ko"}">${res.decision}</span></td><td></td>`;
+  // textContent uniquement : aucune valeur d'événement n'est interprétée comme du HTML
+  for(let i=0;i<6;i++)tr.appendChild(document.createElement("td"));
+  const tag=document.createElement("span");tag.className="tag "+(ok?"ok":"ko");tag.textContent=res.decision;
+  tr.children[0].textContent=++rowNo;tr.children[4].appendChild(tag);
   tr.children[1].textContent=agent;tr.children[2].textContent=sum;
   tr.children[3].textContent=`${ip}:${port} → 172.28.0.3:8000 · ${size} octets`;tr.children[3].style.cssText="font:12px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap";
   if(!res.findings.length)tr.children[5].textContent="—";
@@ -193,7 +196,7 @@ $("dl").onclick=async()=>{
 };
 $("clr").onclick=()=>{
   if(running)return;
-  $("log").innerHTML="";$("empty").style.display="";
+  $("log").replaceChildren();$("empty").style.display="";
   total=nA=nR=rowNo=0;logLines.length=0;$("dl").disabled=true;$("dls").textContent="";$("raw").hidden=true;["s-t","s-a","s-r"].forEach(i=>$(i).textContent=0);
   $("vd").style.opacity=0;$("ag").textContent="Agent";$("agip").textContent="—";
 };

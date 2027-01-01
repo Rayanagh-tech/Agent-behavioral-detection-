@@ -16,6 +16,7 @@ agent.py  server.py  Dockerfile  docker-compose.yml  requirements*.txt
 secres/            identity.py  events.py  telemetry.py  app.py  config.py  detection/{rules,windows,baseline,engine,findings}.py
 config/            agents.json  access_control.json  detection.json
 tests/             68 tests pytest        tools/  demo_local.py  trace_view.py
+plateforme/        interface web : journaux.py  wazuh.py  simulation.py  serveur.py  static/
 legacy_v0/         agent.py, server.py, Dockerfile, docker-compose.yml de la V0 (inchangés)
 simulateur-local.html   simulateur V0 (inchangé)
 ```
@@ -48,6 +49,43 @@ docker compose down
 ```
 Les secrets de démonstration sont `demo-secret-<agent_id>` (synthétiques). La clé de signature `SECRES_SIGNING_KEY` du compose est une valeur de démo : à remplacer hors laboratoire.
 
+## Agents dynamiques (comportement aléatoire continu)
+`agent_dynamique.py` remplace le scénario figé par un trafic continu : actions normales tirées selon le profil du rôle, quantités aléatoires, délais exponentiels, et rafales d'attaque injectées au hasard (scénarios existants réutilisés).
+- Le rôle vient de la réponse `/session` (registre), le profil de `config/profils_dynamiques.json` (poids, quantités, `delai_moyen`, `taux_attaque`, `evenements_chauffe`).
+- **Chauffe** : chaque action normale au moins une fois puis trafic normal sans attaque, pour que la baseline N3 soit établie avant la première attaque.
+- **Session** renouvelée avant expiration du jeton (1 h) et rouverte si `identity_unverified`.
+- **Vérité terrain** : `logs/verite_terrain-<agent_id>.jsonl` (normal/attaque, décision, findings).
+- Agents du registre : `dyn-credit-agent`, `dyn-assistance-agent`, `dyn-facturation-agent`.
+
+```bash
+SECRES_SIGNING_KEY=dev SECRES_LOG_DIR=logs python server.py &
+SERVER_URL=http://127.0.0.1:8000 AGENT_ID=dyn-credit-agent AGENT_SECRET=demo-secret-dyn-credit-agent \
+  AGENT_START_DELAY=0 DYN_SEED=42 DYN_DELAI_MOYEN=1 python agent_dynamique.py      # Ctrl+C pour arrêter
+python tools/evaluer_detection.py --log-dir logs     # taux de détection / faux positifs par attaque
+docker compose --profile dynamique up --build        # + 3 agents dynamiques (172.28.0.13 à .15)
+```
+Variables : `DYN_SEED`, `DYN_MAX_EVENTS`, `DYN_DURATION` (0 = sans fin), `DYN_DELAI_MOYEN`, `DYN_TAUX_ATTAQUE`, `DYN_VERITE_DIR`, `DYN_VERBOSE=1`.
+
+Mesuré en simulation (horloge simulée, 3 x 1500 événements, 2 graines) : 100 % des rafales détectées, 0,8 % de faux positifs, tous `repeated_payment_api_calls` (somme des quantités d'appels de l'agent facturation qui atteint parfois 10 en 60 s).
+Limite observée : deux attaques N2/N3 du même type à moins de `cooldown_seconds` (60 s) -> la seconde ne produit aucun finding et est `autoriser`.
+
+## Plateforme web (`plateforme/`)
+Un seul endroit pour voir les agents, leurs comportements normaux et anormaux, les traces OpenTelemetry et les alertes Wazuh, et pour tester la détection.
+```bash
+docker compose build plateforme && docker compose up -d --no-deps plateforme   # sans redémarrer le serveur ni les agents
+# http://localhost:8080
+```
+Sans Docker : `WAZUH_INDEXER_URL=https://localhost:9200 WAZUH_INDEXER_USER=admin WAZUH_INDEXER_PASSWORD=... python -m plateforme.serveur`
+
+- **Sources** : `logs/*.jsonl` et `logs/spans/` en lecture, indexer Wazuh (port 9200), profil appris via `GET /agents/<id>/profile`. Jointure par `event_id`, `trace_id` et `finding_ids`.
+- **Dossier d'investigation** : pour un événement, identité, décision, preuves du moteur, alertes Wazuh et trace.
+- **Simulation** : 16 scénarios et une attaque manuelle, envoyés au vrai serveur par `agent.AgentClient`. Le résultat compare ce qui était attendu à ce qu'ont vu le moteur et Wazuh. Étiquette dans les journaux et Wazuh : `data.etiquette_scenario: plateforme:<scénario>:<id>` ; historique dans `logs/simulations.jsonl`.
+- **Cooldown** : relancer une attaque N2/N3 avec le même agent en moins de 60 s ne produit pas de nouvelle détection ; la plateforme l'indique.
+- **Limites** : pas d'authentification (port publié sur `127.0.0.1` seulement) ; certificat de l'indexer non vérifié sauf si `WAZUH_CA_FILE` est défini ; au démarrage, au plus 20 000 événements et les 24 derniers Mo de chaque fichier sont chargés. Hors laboratoire, utiliser un compte Wazuh en lecture seule.
+
+## Intégration Wazuh
+Les journaux JSON du serveur sont envoyés à un SIEM Wazuh (règles 100100-100151, corrélation par agent, tableau de bord « SecRes - Agents ») : voir [`wazuh/README.md`](wazuh/README.md).
+
 ## API du serveur
 | Route | Description |
 |---|---|
@@ -69,6 +107,7 @@ Décisions : `refuser` (finding de niveau 1, comme en V0), `alerte` (niveaux 2-3
 - L'agent s'authentifie avec un secret ; seul son haché SHA-256 est dans `config/agents.json`.
 - Le **rôle vient du registre**, jamais de `acteur.role`. Un rôle, `agent_id` ou `session_id` déclaré différemment produit un finding `identity_spoofing` (critique/élevé) ; le contrôle d'accès utilise le rôle vérifié.
 - Sans jeton valide, l'événement est refusé (`identity_unverified`), attribué à `unknown`, et corrélé par IP source.
+- Les textes envoyés par un agent n'acceptent que lettres, chiffres et `. _ : -` (128 caractères). Sinon la valeur est remplacée par `[invalide]`, l'événement est refusé (`invalid_field_value`) et la tentative est journalisée. Les champs inconnus ne sont pas journalisés (`champs_ignores` donne leur nombre).
 - `event_id` rejoué dans une session -> `replayed_event` ; `trace_id` déclaré différent du `traceparent` -> `trace_mismatch`.
 
 ## Télémétrie

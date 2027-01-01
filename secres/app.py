@@ -9,7 +9,8 @@ from opentelemetry.trace import SpanKind
 
 from .config import load_access_control, load_detection_config, load_json
 from .detection import BehavioralDetectionEngine, FindingStore
-from .events import normalize_event, now_iso
+from .detection.findings import decide
+from .events import clean_event, normalize_event, now_iso
 from .identity import AgentRegistry, IdentityService, SessionManager
 from .telemetry import Telemetry, span_id_hex, trace_id_hex
 
@@ -66,7 +67,8 @@ class SecResApp:
             if not isinstance(raw, dict):
                 self.telemetry.mark_failure(span, "evenement_invalide")
                 raise ValueError("evenement_doit_etre_un_objet")
-            acteur = raw.get("acteur") if isinstance(raw.get("acteur"), dict) else {}
+            raw, invalid_fields, ignored = clean_event(raw)
+            acteur = raw.get("acteur") or {}
 
             with self.telemetry.start_span("identity.validate") as id_span:
                 ctx, session = self.identity.resolve(
@@ -81,7 +83,8 @@ class SecResApp:
             claimed_trace = raw.get("trace_id")
             if claimed_trace and claimed_trace != trace_id and "traceparent" in headers:
                 extra_flags.append("trace_mismatch")
-            event = normalize_event(raw, ctx, trace_id, span_id, received_at, source_ip, extra_flags)
+            event = normalize_event(raw, ctx, trace_id, span_id, received_at, source_ip, extra_flags,
+                                    invalid_fields)
             if session is not None and self.sessions.note_event(session, event.event_id, trace_id):
                 event.identity_flags.append("replayed_event")
 
@@ -104,7 +107,7 @@ class SecResApp:
                 det_span.set_attribute("detection.duration_ms", round(duration_ms, 3))
             self.telemetry.record_detection(duration_ms, findings)
 
-            decision = self._decide(findings)
+            decision = decide(findings)
             event.outcome = "success" if decision == "autoriser" else ("denied" if decision == "refuser" else "flagged")
             span.set_attribute("secres.decision", decision)
             span.set_attribute("secres.outcome", event.outcome)
@@ -120,7 +123,7 @@ class SecResApp:
             self.telemetry.record_event(event, event.outcome)
 
             codes = [f.legacy_code or f.detection_type for f in findings]
-            self._write_log(raw, event, decision, codes, findings, source_port)
+            self._write_log(raw, event, decision, codes, findings, source_port, ignored)
             return 200, {
                 "decision": decision,
                 "findings": codes,
@@ -131,15 +134,10 @@ class SecResApp:
                 "finding_ids": [f.finding_id for f in findings],
             }
 
-    @staticmethod
-    def _decide(findings):
-        if any(f.level == 1 for f in findings):
-            return "refuser"  # comportement V0 : tout constat de niveau 1 refuse l'événement
-        return "alerte" if findings else "autoriser"
-
-    def _write_log(self, raw, event, decision, codes, findings, source_port):
+    def _write_log(self, raw, event, decision, codes, findings, source_port, ignored=0):
         record = dict(raw)
-        record.pop("token", None)
+        if ignored:
+            record["champs_ignores"] = ignored
         record.update({
             "recu_le": now_iso(),
             "ip_source": event.source_ip,

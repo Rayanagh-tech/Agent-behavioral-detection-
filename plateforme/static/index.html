@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plateforme SecRes</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">SecRes</a>
+  <nav id="nav" aria-label="Sections">
+    <a href="#/">Vue d’ensemble</a>
+    <a href="#/agents">Agents</a>
+    <a href="#/evenements">Événements</a>
+    <a href="#/traces">Traces</a>
+    <a href="#/alertes">Alertes Wazuh</a>
+    <a href="#/simulation">Simulation</a>
+  </nav>
+  <div id="sources" aria-label="État des sources"></div>
+</header>
+<main id="vue"></main>
+<dialog id="dossier" aria-label="Dossier d’investigation"></dialog>
+<div id="bulle" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

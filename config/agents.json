@@ -45,6 +45,21 @@
       "role": "credit",
       "display_name": "Credit Agent",
       "credential_sha256": "792614b08276d0fd7870f9ca8f6844ed89cff36690330a182af57f3f8b6d2aea"
+    },
+    "dyn-credit-agent": {
+      "role": "credit",
+      "display_name": "Credit Agent (dynamique)",
+      "credential_sha256": "afaf80cdf0167da7fcf9b3dc67c16640c02be86c96ca29b434820105a5dfc434"
+    },
+    "dyn-assistance-agent": {
+      "role": "assistance",
+      "display_name": "Support Agent (dynamique)",
+      "credential_sha256": "1439391805656b2113d020a9367e4bbc7b3c1f6e4bce70e6acde6b24f705b18b"
+    },
+    "dyn-facturation-agent": {
+      "role": "facturation",
+      "display_name": "Payment Agent (dynamique)",
+      "credential_sha256": "7222b4ed051216ed9a6fd286ae33a512c39ebb7074aca460a0584d6b1680c4cf"
     }
   }
 }

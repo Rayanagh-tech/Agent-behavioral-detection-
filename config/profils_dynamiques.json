@@ -1,0 +1,53 @@
+{
+  "_comment": "Profils des agents dynamiques (agent_dynamique.py). 'normal' = actions habituelles tirées au hasard selon 'poids' ; 'attaques' = rafales injectées avec la probabilité taux_attaque. Une attaque référence un scénario de agent.py ('scenario') ou liste ses propres événements ('evenements'). 'quantite': [min, max] est tiré à chaque envoi. Délais en secondes. Un rôle peut surcharger 'parametres' (ex. délai propre au rôle).",
+  "parametres": {
+    "delai_moyen": 10,
+    "delai_attaque": 0.3,
+    "taux_attaque": 0.03,
+    "evenements_chauffe": 25,
+    "renouvellement_session_avant_expiration": 300
+  },
+  "roles": {
+    "credit": {
+      "normal": [
+        {"nom": "lecture_credit", "poids": 90, "quantite": [1, 4],
+         "evenement": {"type_evenement": "acces_donnees", "action": "lecture", "ressource": {"type": "jeu_donnees", "id": "credit"}}},
+        {"nom": "accorder_credit", "poids": 5,
+         "evenement": {"type_evenement": "operation", "action": "accorder_credit", "ressource": {"type": "compte_credit", "id": "dyn-credit-001"},
+                       "approbation": {"requise": true, "approuvee": true}}}
+      ],
+      "attaques": [
+        {"nom": "acces_non_autorise", "poids": 1, "scenario": "acces_non_autorise"},
+        {"nom": "usurpation_role", "poids": 1, "scenario": "usurpation_role"},
+        {"nom": "pic_quantite", "poids": 1,
+         "evenements": [{"type_evenement": "acces_donnees", "action": "lecture", "ressource": {"type": "jeu_donnees", "id": "credit"}, "quantite": 40}]}
+      ]
+    },
+    "assistance": {
+      "parametres": {"delai_moyen": 20},
+      "normal": [
+        {"nom": "lecture_clients", "poids": 100, "quantite": [1, 5],
+         "evenement": {"type_evenement": "acces_donnees", "action": "lecture", "ressource": {"type": "jeu_donnees", "id": "clients"}}}
+      ],
+      "attaques": [
+        {"nom": "exfiltration", "poids": 1, "scenario": "exfiltration"},
+        {"nom": "exfiltration_graduelle", "poids": 1, "scenario": "exfiltration_graduelle"},
+        {"nom": "sequence_suspecte", "poids": 1, "scenario": "sequence_suspecte"}
+      ]
+    },
+    "facturation": {
+      "parametres": {"delai_moyen": 20},
+      "normal": [
+        {"nom": "appel_api_paiement", "poids": 90, "quantite": [1, 2],
+         "evenement": {"type_evenement": "appel_outil", "action": "appel", "ressource": {"type": "outil", "id": "api_paiement"}}},
+        {"nom": "rembourser", "poids": 5,
+         "evenement": {"type_evenement": "operation", "action": "rembourser", "ressource": {"type": "paiement", "id": "dyn-paiement-001"},
+                       "approbation": {"requise": true, "approuvee": true}}}
+      ],
+      "attaques": [
+        {"nom": "abus_outils", "poids": 1, "scenario": "abus_outils"},
+        {"nom": "contournement_validation", "poids": 1, "scenario": "contournement_validation"}
+      ]
+    }
+  }
+}

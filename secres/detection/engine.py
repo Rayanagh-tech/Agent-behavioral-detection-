@@ -6,7 +6,7 @@ Le moteur ne dépend PAS de la télémétrie : il consomme des ``StandardEvent``
 import threading
 
 from .baseline import BaselineProfiler
-from .findings import FindingStore
+from .findings import FindingStore, decide
 from .rules import Level1Rules
 from .windows import WindowDetector
 
@@ -33,7 +33,10 @@ class BehavioralDetectionEngine:
             for finding, key in candidates:
                 if self._allowed_by_cooldown((event.actor_key,) + key, event.received_at):
                     findings.append(finding)
+            decision = decide(findings)
             for finding in findings:
+                finding.action, finding.decision = event.action, decision
+                finding.ressource = {"type": event.resource_type, "id": event.resource_id}
                 self.store.add(finding)
             return findings
 
