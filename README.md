@@ -16,6 +16,7 @@ agent.py  server.py  Dockerfile  docker-compose.yml  requirements*.txt
 secres/            identity.py  events.py  telemetry.py  app.py  config.py  detection/{rules,windows,baseline,engine,findings}.py
 config/            agents.json  access_control.json  detection.json
 tests/             68 tests pytest        tools/  demo_local.py  trace_view.py
+plateforme/        interface web : journaux.py  wazuh.py  simulation.py  serveur.py  static/
 legacy_v0/         agent.py, server.py, Dockerfile, docker-compose.yml de la V0 (inchangés)
 simulateur-local.html   simulateur V0 (inchangé)
 ```
@@ -67,6 +68,20 @@ Variables : `DYN_SEED`, `DYN_MAX_EVENTS`, `DYN_DURATION` (0 = sans fin), `DYN_DE
 
 Mesuré en simulation (horloge simulée, 3 x 1500 événements, 2 graines) : 100 % des rafales détectées, 0,8 % de faux positifs, tous `repeated_payment_api_calls` (somme des quantités d'appels de l'agent facturation qui atteint parfois 10 en 60 s).
 Limite observée : deux attaques N2/N3 du même type à moins de `cooldown_seconds` (60 s) -> la seconde ne produit aucun finding et est `autoriser`.
+
+## Plateforme web (`plateforme/`)
+Un seul endroit pour voir les agents, leurs comportements normaux et anormaux, les traces OpenTelemetry et les alertes Wazuh, et pour tester la détection.
+```bash
+docker compose build plateforme && docker compose up -d --no-deps plateforme   # sans redémarrer le serveur ni les agents
+# http://localhost:8080
+```
+Sans Docker : `WAZUH_INDEXER_URL=https://localhost:9200 WAZUH_INDEXER_USER=admin WAZUH_INDEXER_PASSWORD=... python -m plateforme.serveur`
+
+- **Sources** : `logs/*.jsonl` et `logs/spans/` en lecture, indexer Wazuh (port 9200), profil appris via `GET /agents/<id>/profile`. Jointure par `event_id`, `trace_id` et `finding_ids`.
+- **Dossier d'investigation** : pour un événement, identité, décision, preuves du moteur, alertes Wazuh et trace.
+- **Simulation** : 15 scénarios et une attaque manuelle, envoyés au vrai serveur par `agent.AgentClient`. Le résultat compare ce qui était attendu à ce qu'ont vu le moteur et Wazuh. Étiquette dans les journaux et Wazuh : `data.etiquette_scenario: plateforme:<scénario>:<id>` ; historique dans `logs/simulations.jsonl`.
+- **Cooldown** : relancer une attaque N2/N3 avec le même agent en moins de 60 s ne produit pas de nouvelle détection ; la plateforme l'indique.
+- **Limites** : pas d'authentification (port publié sur `127.0.0.1` seulement) ; certificat de l'indexer non vérifié sauf si `WAZUH_CA_FILE` est défini ; au démarrage, au plus 20 000 événements et les 24 derniers Mo de chaque fichier sont chargés. Hors laboratoire, utiliser un compte Wazuh en lecture seule.
 
 ## Intégration Wazuh
 Les journaux JSON du serveur sont envoyés à un SIEM Wazuh (règles 100100-100150, corrélation par agent) : voir [`wazuh/README.md`](wazuh/README.md).

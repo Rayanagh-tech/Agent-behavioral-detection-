@@ -121,7 +121,7 @@ class AgentClient:
             with self.telemetry.start_span(child_name, kind=SpanKind.CLIENT, attributes=child_attrs) as call_span:
                 self.trace_id = trace_id_hex(call_span)
                 event.update({
-                    "event_id": str(uuid.uuid4()),
+                    "event_id": event.get("event_id") or str(uuid.uuid4()),  # imposé seulement pour simuler un rejeu
                     "parent_event_id": self.last_event_id,
                     "agent_id": self.agent_id,
                     "session_id": self.session_id,
